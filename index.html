@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Foquita en el Glaciar ASCII</title>
+  <style>
+    :root {
+      --bg: #02050d;
+      --glass: rgba(8, 15, 30, 0.68);
+      --glass-border: rgba(155, 225, 255, 0.2);
+      --text: #eaf4ff;
+      --muted: #9ab3cc;
+      --accent: #7ef2d4;
+      --pink: #ff9ec7;
+      --lavender: #c4a8ff;
+      --font-ui: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 25%, #071226 0%, #02050d 72%);
+      color: var(--text);
+      font-family: var(--font-ui);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Contenedor principal a pantalla completa */
+    .viewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    /* Escenario del canvas ASCII */
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: min(96vw, calc(88vh * 4 / 3));
+      max-height: min(86vh, calc(96vw * 3 / 4));
+      aspect-ratio: 4 / 3;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #02050d;
+      border: 1px solid rgba(130, 200, 255, 0.14);
+      box-shadow:
+        0 0 60px rgba(90, 220, 210, 0.08),
+        0 24px 60px rgba(0, 0, 0, 0.8);
+    }
+
+    #asciiCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #02050d;
+      touch-action: manipulation;
+    }
+
+    /* Indicador superior sutil */
+    .top-hint {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(6, 13, 28, 0.62);
+      border: 1px solid rgba(165, 230, 255, 0.22);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      font-size: 12.5px;
+      letter-spacing: 0.02em;
+      color: #dff4ff;
+      white-space: nowrap;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      animation: floatHint 3.6s ease-in-out infinite;
+    }
+
+    @keyframes floatHint {
+      0%, 100% { transform: translate(-50%, 0px); }
+      50% { transform: translate(-50%, -3px); }
+    }
+
+    /* Barra inferior flotante tipo glassmorphism oscuro */
+    .dock {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 24px);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .dock-btn {
+      appearance: none;
+      border: 1px solid rgba(170, 220, 255, 0.18);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease, box-shadow 0.2s ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(150, 230, 255, 0.12);
+      border-color: rgba(150, 230, 255, 0.38);
+    }
+
+    .dock-btn:active {
+      transform: scale(0.96);
+    }
+
+    .dock-btn.active {
+      background: rgba(126, 242, 212, 0.16);
+      border-color: rgba(126, 242, 212, 0.55);
+      color: #c8fff1;
+      box-shadow: 0 0 16px rgba(126, 242, 212, 0.18);
+    }
+
+    /* Mini ecualizador animado para el botón Lo-Fi */
+    .eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      width: 14px;
+    }
+
+    .eq span {
+      display: block;
+      width: 3px;
+      height: 4px;
+      border-radius: 2px;
+      background: currentColor;
+      opacity: 0.5;
+      transition: height 0.2s ease;
+    }
+
+    .dock-btn.active .eq span {
+      opacity: 1;
+      animation: eqBounce 0.9s ease-in-out infinite;
+    }
+
+    .dock-btn.active .eq span:nth-child(1) { animation-delay: 0s; }
+    .dock-btn.active .eq span:nth-child(2) { animation-delay: 0.22s; }
+    .dock-btn.active .eq span:nth-child(3) { animation-delay: 0.44s; }
+
+    @keyframes eqBounce {
+      0%, 100% { height: 3px; }
+      50% { height: 12px; }
+    }
+
+    /* Overlay y tarjeta mágica estilo cristal escarchado con borde de aurora */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(2, 6, 16, 0.46);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .modal-backdrop.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .aurora-card-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 410px;
+      padding: 2px;
+      border-radius: 24px;
+      background: linear-gradient(135deg, #6fffe9, #8ea8ff, #ff9ec7, #7ef2d4);
+      background-size: 260% 260%;
+      animation: auroraBorder 6s ease infinite;
+      box-shadow:
+        0 0 40px rgba(126, 242, 212, 0.25),
+        0 0 70px rgba(255, 158, 199, 0.16),
+        0 20px 50px rgba(0, 0, 0, 0.7);
+      transform: translateY(16px) scale(0.94);
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .modal-backdrop.visible .aurora-card-wrap {
+      transform: translateY(0) scale(1);
+    }
+
+    @keyframes auroraBorder {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .aurora-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      padding: 26px 24px 22px;
+      background: linear-gradient(165deg, rgba(13, 24, 46, 0.9), rgba(8, 15, 32, 0.94));
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      text-align: center;
+      color: #f0f8ff;
+    }
+
+    .card-sparkles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .card-sparkle {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 0 10px #9ef8ff, 0 0 18px #ff9ec7;
+      opacity: 0;
+      animation: sparkleFloat 3.4s ease-in-out infinite;
+    }
+
+    @keyframes sparkleFloat {
+      0% { transform: translateY(12px) scale(0.4); opacity: 0; }
+      45% { opacity: 0.9; }
+      100% { transform: translateY(-28px) scale(1.1); opacity: 0; }
+    }
+
+    .seal-emblem {
+      position: relative;
+      z-index: 2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      margin-bottom: 12px;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.22), rgba(126, 242, 212, 0.12));
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 28px;
+      box-shadow: 0 0 24px rgba(255, 158, 199, 0.25);
+    }
+
+    .card-title {
+      position: relative;
+      z-index: 2;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #9be8ff;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .card-message {
+      position: relative;
+      z-index: 2;
+      font-size: 16.5px;
+      line-height: 1.62;
+      color: #f3f9ff;
+      min-height: 78px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 4px 18px;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .card-message.switching {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    .card-actions {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-btn {
+      appearance: none;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .card-btn:active {
+      transform: scale(0.96);
+    }
+
+    .card-btn.primary {
+      border: none;
+      color: #061322;
+      background: linear-gradient(135deg, #8bf6e0, #b8c6ff, #ffb3d4);
+      box-shadow: 0 6px 20px rgba(139, 246, 224, 0.28);
+    }
+
+    .card-btn.primary:hover {
+      box-shadow: 0 8px 26px rgba(255, 179, 212, 0.36);
+    }
+
+    .card-btn.secondary {
+      border: 1px solid rgba(180, 225, 255, 0.28);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dceeff;
+    }
+
+    .card-btn.secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    @media (max-width: 520px) {
+      .top-hint {
+        font-size: 11.5px;
+        padding: 6px 13px;
+        top: 10px;
+      }
+      .dock {
+        bottom: 10px;
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .dock-btn {
+        font-size: 11.5px;
+        padding: 7px 11px;
+      }
+      .card-message {
+        font-size: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-hint">Toca la nariz, te alegrara el dia</div>
+
+  <main class="viewport">
+    <div class="stage" id="stage">
+      <canvas id="asciiCanvas"></canvas>
+    </div>
+  </main>
+
+  <nav class="dock" aria-label="Controles de la escena">
+    <button type="button" class="dock-btn" id="btnLofi">
+      <span class="eq" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span id="lofiLabel">🎵 Música Lo-Fi</span>
+    </button>
+    <button type="button" class="dock-btn" id="btnAurora">🌌 Aurora: Boreal</button>
+    <button type="button" class="dock-btn" id="btnPause">⏸️ Pausar</button>
+  </nav>
+
+  <!-- Tarjeta mágica estilo cristal escarchado -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+    <div class="aurora-card-wrap">
+      <div class="aurora-card">
+        <div class="card-sparkles" id="cardSparkles"></div>
+        <div class="seal-emblem" aria-hidden="true">🦭</div>
+        <div class="card-title" id="cardTitle">*boop!* Mensaje desde el glaciar</div>
+        <p class="card-message" id="cardMessage"></p>
+        <div class="card-actions">
+          <button type="button" class="card-btn primary" id="btnNextMsg">Otro mensajito </button>
+          <button type="button" class="card-btn secondary" id="btnCloseModal">Cerrar </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+       * 1. CONFIGURACIÓN DEL MOTOR ASCII PROCEDURAL (60 FPS)
+       * ========================================================================= */
+      const COLS = 116;
+      const ROWS = 68;
+      const BUF_W = 240;
+      const BUF_H = 180;
+      const RAMP = " .,:;irsXA253hMHGS#9B&@";
+
+      const stage = document.getElementById("stage");
+      const canvas = document.getElementById("asciiCanvas");
+      const ctx = canvas.getContext("2d", { alpha: false });
+
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = BUF_W;
+      offCanvas.height = BUF_H;
+      const offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
+
+      const btnLofi = document.getElementById("btnLofi");
+      const lofiLabel = document.getElementById("lofiLabel");
+      const btnAurora = document.getElementById("btnAurora");
+      const btnPause = document.getElementById("btnPause");
+      const modalBackdrop = document.getElementById("modalBackdrop");
+      const cardMessage = document.getElementById("cardMessage");
+      const cardSparkles = document.getElementById("cardSparkles");
+      const btnNextMsg = document.getElementById("btnNextMsg");
+      const btnCloseModal = document.getElementById("btnCloseModal");
+
+      /* =========================================================================
+       * 2. COLECCIÓN DE 10 MENSAJES LINDOS EN ESPAÑOL Y PALETAS DE AURORA
+       * ========================================================================= */
+      const MESSAGES = [
+        "Incluso en la noche más fría del Ártico, tu luz tiene la magia de volverlo todo tibio y bonito.",
+        "Respira despacito: estás haciendo lo mejor que puedes, y eso ya es motivo de sobra para sentirte orgulloso.",
+        "Esta pequeña foquita guarda un abrazo suavecito para ti, por si hoy el mundo se sintió un poquito pesado.",
+        "Como la aurora en el cielo oscuro, hay cosas hermosas esperando aparecer justo cuando menos te lo esperas.",
+        "Mereces calma, ternura, pausas sin culpa y días que te abracen con la misma dulzura que tú regalas.",
+        "Qué suerte tiene este mundo de coincidir contigo; tu presencia hace que los lugares se sientan más bonitos.",
+        "No tienes que resolverlo todo hoy. A veces descansar en tu propio glaciar bajo las estrellas también es avanzar.",
+        "Si hoy necesitabas una señal amable: todo va a estar bien, paso a pasito, a tu propio ritmo.",
+        "Hay una calidez muy especial en ti que ninguna tormenta de nieve podría apagar jamás.",
+        "Gracias por regalarte este momentito de paz. La foquita dice que eres increíble y te manda un *boop* lleno de cariño."
+        "Oye, que sepas que te quiero, y cuando las cosas esten mal, aqui estare..."
+      ];
+
+      const AURORA_PALETTES = [
+        {
+          name: "Boreal",
+          colors: [
+            [70, 245, 200],
+            [85, 205, 255],
+            [180, 145, 255],
+            [255, 160, 215]
+          ]
+        },
+        {
+          name: "Rosa polar",
+          colors: [
+            [255, 130, 195],
+            [255, 185, 220],
+            [165, 140, 255],
+            [115, 225, 255]
+          ]
+        },
+        {
+          name: "Sueño lavanda",
+          colors: [
+            [185, 145, 255],
+            [120, 185, 255],
+            [120, 245, 225],
+            [245, 165, 235]
+          ]
+        }
+      ];
+
+      let auroraIdx = 0;
+      let msgIdx = -1;
+      let isPaused = false;
+      let animTime = 0;
+      let lastTime = performance.now();
+
+      // Coordenadas base de la naricita de la foquita en el búfer 240x180
+      const NOSE_BASE_X = 120;
+      const NOSE_BASE_Y = 116;
+      const NOSE_HIT_RADIUS = 17; // Radio cómodo y generoso
+
+      // Estado interactivo de la foquita
+      let isHoveringNose = false;
+      let boopTimer = 0;
+      let blushLevel = 0;
+      const magicParticles = [];
+      const breathPuffs = [];
+      let nextBreathTime = 2.8;
+
+      const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+
+      // Generar destellos flotantes dentro de la tarjeta
+      for (let i = 0; i < 14; i++) {
+        const sp = document.createElement("span");
+        sp.className = "card-sparkle";
+        sp.style.left = `${8 + Math.random() * 84}%`;
+        sp.style.top = `${15 + Math.random() * 75}%`;
+        sp.style.animationDelay = `${Math.random() * 3.2}s`;
+        sp.style.animationDuration = `${2.6 + Math.random() * 2}s`;
+        cardSparkles.appendChild(sp);
+      }
+
+      /* =========================================================================
+       * 3. ELEMENTOS PROCEDURALES DEL PAISAJE ÁRTICO
+       * ========================================================================= */
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const rng = mulberry32(20261206);
+
+      const stars = Array.from({ length: 75 }, () => ({
+        x: rng() * BUF_W,
+        y: 3 + rng() * 78,
+        r: 0.6 + rng() * 1.1,
+        phase: rng() * Math.PI * 2,
+        speed: 1.2 + rng() * 2.6,
+        tint: rng() > 0.7 ? [210, 235, 255] : [255, 250, 240]
+      }));
+
+      const snowFlakes = Array.from({ length: 56 }, () => ({
+        x: rng() * BUF_W,
+        y: rng() * BUF_H,
+        speed: 8 + rng() * 14,
+        drift: 0.5 + rng() * 1.2,
+        phase: rng() * Math.PI * 2,
+        size: rng() > 0.72 ? 1.5 : 1.0,
+        alpha: 0.4 + rng() * 0.55
+      }));
+
+      /* =========================================================================
+       * 4. MOTOR DE MÚSICA LO-FI CHILLHOP PROCEDURAL (WEB AUDIO API ~72 BPM)
+       * ========================================================================= */
+      let audioCtx = null;
+      let lofiEnabled = false;
+      let masterGain = null;
+      let lofiBus = null;
+      let vinylNode = null;
+      let vinylGain = null;
+      let stepIndex = 0;
+      let nextStepTime = 0;
+
+      const BPM = 72;
+      const SIXTEENTH = 60 / BPM / 4; // ~0.2083s
+
+      // Progresión jazz lo-fi: Fmaj7 -> Em7 -> Dm9 -> Cmaj7
+      const CHORDS = [
+        { root: 87.31, notes: [174.61, 220.0, 261.63, 329.63] }, // Fmaj7
+        { root: 82.41, notes: [164.81, 196.0, 246.94, 293.66] }, // Em7
+        { root: 73.42, notes: [146.83, 174.61, 220.0, 261.63, 329.63] }, // Dm9
+        { root: 65.41, notes: [130.81, 164.81, 196.0, 246.94] }  // Cmaj7
+      ];
+
+      // Escala pentatónica de C mayor / A menor para melodía suave y espaciada
+      const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.85;
+          masterGain.connect(audioCtx.destination);
+
+          // Bus cálido lo-fi con filtro pasa-bajos suave
+          lofiBus = audioCtx.createBiquadFilter();
+          lofiBus.type = "lowpass";
+          lofiBus.frequency.value = 2400;
+          lofiBus.Q.value = 0.6;
+          lofiBus.connect(masterGain);
+
+          // Textura de vinilo (ruido filtrado + chasquidos tenues)
+          const bufLen = audioCtx.sampleRate * 3;
+          const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            const hiss = (Math.random() * 2 - 1) * 0.035;
+            const crackle = Math.random() > 0.9994 ? (Math.random() * 2 - 1) * 0.55 : 0;
+            data[i] = hiss + crackle;
+          }
+          vinylNode = audioCtx.createBufferSource();
+          vinylNode.buffer = noiseBuf;
+          vinylNode.loop = true;
+
+          const vinylFilter = audioCtx.createBiquadFilter();
+          vinylFilter.type = "bandpass";
+          vinylFilter.frequency.value = 1800;
+          vinylFilter.Q.value = 0.7;
+
+          vinylGain = audioCtx.createGain();
+          vinylGain.gain.value = 0.0;
+
+          vinylNode.connect(vinylFilter);
+          vinylFilter.connect(vinylGain);
+          vinylGain.connect(masterGain);
+          vinylNode.start();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+      }
+
+      function playRhodesChord(notes, time, duration) {
+        if (!audioCtx) return;
+        const chordGain = audioCtx.createGain();
+        chordGain.gain.setValueAtTime(0.0001, time);
+        chordGain.gain.linearRampToValueAtTime(0.11, time + 0.06);
+        chordGain.gain.exponentialRampToValueAtTime(0.05, time + duration * 0.65);
+        chordGain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+
+        // LFO sutil estilo tape wow/flutter
+        const lfo = audioCtx.createOscillator();
+        const lfoGain = audioCtx.createGain();
+        lfo.frequency.value = 0.55;
+        lfoGain.gain.value = 1.6;
+        lfo.connect(lfoGain);
+        lfo.start(time);
+        lfo.stop(time + duration + 0.05);
+
+        chordGain.connect(lofiBus);
+
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          osc.type = "triangle";
+          osc2.type = "sine";
+          osc.frequency.setValueAtTime(freq, time);
+          osc2.frequency.setValueAtTime(freq * 2, time);
+          osc.detune.setValueAtTime((idx % 2 === 0 ? -4 : 4), time);
+
+          lfoGain.connect(osc.detune);
+
+          const g1 = audioCtx.createGain();
+          const g2 = audioCtx.createGain();
+          g1.gain.value = 0.28;
+          g2.gain.value = 0.06;
+
+          osc.connect(g1);
+          osc2.connect(g2);
+          g1.connect(chordGain);
+          g2.connect(chordGain);
+
+          osc.start(time);
+          osc2.start(time);
+          osc.stop(time + duration + 0.05);
+          osc2.stop(time + duration + 0.05);
+        });
+      }
+
+      function playBass(freq, time, duration) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, time);
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(0.16, time + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+        osc.connect(g);
+        g.connect(lofiBus);
+        osc.start(time);
+        osc.stop(time + duration + 0.05);
+      }
+
+      function playMelodyNote(freq, time) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, time);
+        g.gain.setValueAtTime(0.0001, time);
+        g.gain.linearRampToValueAtTime(0.055, time + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.95);
+        osc.connect(g);
+        g.connect(lofiBus);
+        osc.start(time);
+        osc.stop(time + 1.0);
+      }
+
+      function playKick(time) {
+        if (!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(115, time);
+        osc.frequency.exponentialRampToValueAtTime(42, time + 0.14);
+        g.gain.setValueAtTime(0.24, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.22);
+        osc.connect(g);
+        g.connect(lofiBus);
+        osc.start(time);
+        osc.stop(time + 0.24);
+      }
+
+      function playSnare(time) {
+        if (!audioCtx) return;
+        const len = Math.floor(audioCtx.sampleRate * 0.14);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.3));
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = "bandpass";
+        filt.frequency.value = 1150;
+        filt.Q.value = 0.8;
+
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.09, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
+
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(lofiBus);
+        src.start(time);
+      }
+
+      function playHat(time, soft) {
+        if (!audioCtx) return;
+        const len = Math.floor(audioCtx.sampleRate * 0.045);
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = "highpass";
+        filt.frequency.value = 5200;
+
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(soft ? 0.022 : 0.036, time);
+        g.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+
+        src.connect(filt);
+        filt.connect(g);
+        g.connect(lofiBus);
+        src.start(time);
+      }
+
+      // Sonido dulce tipo *boop* + campanita cálida al tocar la nariz
+      function playBoopSound() {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        // Pequeño "boop" redondo
+        const boopOsc = audioCtx.createOscillator();
+        const boopGain = audioCtx.createGain();
+        boopOsc.type = "sine";
+        boopOsc.frequency.setValueAtTime(420, now);
+        boopOsc.frequency.exponentialRampToValueAtTime(660, now + 0.085);
+        boopGain.gain.setValueAtTime(0.0001, now);
+        boopGain.gain.linearRampToValueAtTime(0.11, now + 0.012);
+        boopGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        boopOsc.connect(boopGain);
+        boopGain.connect(masterGain);
+        boopOsc.start(now);
+        boopOsc.stop(now + 0.18);
+
+        // Campanita cálida
+        [783.99, 1046.5, 1318.51].forEach((freq, i) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          const t0 = now + 0.05 + i * 0.055;
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.linearRampToValueAtTime(0.045, t0 + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
+          osc.connect(g);
+          g.connect(masterGain);
+          osc.start(t0);
+          osc.stop(t0 + 0.48);
+        });
+      }
+
+      function scheduleLofi() {
+        if (!lofiEnabled || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        if (nextStepTime < now) nextStepTime = now + 0.05;
+
+        while (nextStepTime < now + 0.16) {
+          const bar = Math.floor(stepIndex / 16) % CHORDS.length;
+          const step = stepIndex % 16;
+          // Ligero swing en semicorcheas impares
+          const swing = step % 2 === 1 ? SIXTEENTH * 0.16 : 0;
+          const t = nextStepTime + swing;
+          const chord = CHORDS[bar];
+
+          if (step === 0) {
+            playRhodesChord(chord.notes, t, SIXTEENTH * 15.5);
+            playBass(chord.root, t, SIXTEENTH * 7.5);
+          }
+          if (step === 8) {
+            playBass(chord.root, t, SIXTEENTH * 6.5);
+          }
+
+          // Batería lo-fi suave (bombo en 0 y 10, caja en 4 y 12, hi-hats en pares)
+          if (step === 0 || step === 10) playKick(t);
+          if (step === 4 || step === 12) playSnare(t);
+          if (step % 2 === 0) playHat(t, step % 4 === 2);
+
+          // Melodía pentatónica espaciada
+          if ((step === 2 || step === 7 || step === 14) && Math.random() < 0.58) {
+            const note = PENTATONIC[Math.floor(Math.random() * PENTATONIC.length)];
+            playMelodyNote(note, t);
+          }
+
+          nextStepTime += SIXTEENTH;
+          stepIndex++;
+        }
+      }
+
+      /* =========================================================================
+       * 5. DIBUJO PROCEDURAL DE LA ESCENA EN EL BÚFER OFFSCREEN (240x180)
+       * ========================================================================= */
+      function drawRadialGlow(c, x, y, r, inner, outer = "rgba(0,0,0,0)") {
+        const g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, inner);
+        g.addColorStop(1, outer);
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      function drawSkyAndAurora(c, t) {
+        // Cielo nocturno ártico
+        const sky = c.createLinearGradient(0, 0, 0, 108);
+        sky.addColorStop(0, "#020612");
+        sky.addColorStop(0.55, "#061329");
+        sky.addColorStop(1, "#0d2542");
+        c.fillStyle = sky;
+        c.fillRect(0, 0, BUF_W, 112);
+
+        // Estrellas parpadeantes
+        for (const s of stars) {
+          const tw = 0.45 + 0.55 * Math.sin(t * s.speed + s.phase);
+          c.fillStyle = `rgba(${s.tint[0]},${s.tint[1]},${s.tint[2]},${0.3 + 0.7 * tw})`;
+          c.fillRect(s.x, s.y, s.r, s.r);
+        }
+
+        // Aurora Boreal fluida en cortinas ondulantes
+        const pal = AURORA_PALETTES[auroraIdx].colors;
+        c.save();
+        c.globalCompositeOperation = "screen";
+        for (let band = 0; band < 3; band++) {
+          const colA = pal[band % pal.length];
+          const colB = pal[(band + 1) % pal.length];
+          const baseY = 26 + band * 16;
+
+          for (let x = 0; x < BUF_W; x += 4) {
+            const wave =
+              Math.sin(x * 0.025 + t * (0.45 + band * 0.14) + band * 2.1) * 11 +
+              Math.cos(x * 0.048 - t * 0.32 + band) * 5;
+            const yTop = baseY + wave - 16;
+            const h = 30 + Math.sin(x * 0.03 + t * 0.7 + band) * 10;
+            const mix = 0.5 + 0.5 * Math.sin(x * 0.018 + t * 0.4 + band);
+            const r = Math.round(lerp(colA[0], colB[0], mix));
+            const g = Math.round(lerp(colA[1], colB[1], mix));
+            const b = Math.round(lerp(colA[2], colB[2], mix));
+
+            const grad = c.createLinearGradient(x, yTop, x, yTop + h);
+            grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+            grad.addColorStop(0.55, `rgba(${r},${g},${b},0.34)`);
+            grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+            c.fillStyle = grad;
+            c.fillRect(x, yTop, 5, h);
+          }
+        }
+        c.restore();
+      }
+
+      function drawGlacierLandscape(c, t) {
+        // Montañas y témpanos de hielo cristalinos en el fondo
+        const drawBerg = (pts, topCol, botCol) => {
+          const minY = Math.min(...pts.map((p) => p[1]));
+          const maxY = Math.max(...pts.map((p) => p[1]));
+          const g = c.createLinearGradient(0, minY, 0, maxY);
+          g.addColorStop(0, topCol);
+          g.addColorStop(1, botCol);
+          c.fillStyle = g;
+          c.beginPath();
+          pts.forEach((p, i) => (i === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1])));
+          c.closePath();
+          c.fill();
+        };
+
+        // Témpano izquierdo lejano
+        drawBerg([[0, 108], [24, 62], [58, 78], [86, 108]], "#73c9e8", "#163d66");
+        // Faceta brillante
+        drawBerg([[24, 62], [38, 74], [26, 108], [10, 108]], "#bceeff", "#2a6999");
+
+        // Témpano derecho lejano
+        drawBerg([[152, 108], [188, 56], [218, 72], [240, 60], [240, 108]], "#7dd4f0", "#14385e");
+        drawBerg([[188, 56], [202, 76], [184, 108], [166, 108]], "#ccf4ff", "#2c6d9c");
+
+        // Agua ártica con suaves reflejos ondulantes
+        const water = c.createLinearGradient(0, 106, 0, 152);
+        water.addColorStop(0, "#0b2442");
+        water.addColorStop(1, "#051124");
+        c.fillStyle = water;
+        c.fillRect(0, 106, BUF_W, 46);
+
+        // Reflejos de la aurora en el agua
+        const pal = AURORA_PALETTES[auroraIdx].colors;
+        const refCol = pal[0];
+        for (let y = 110; y < 142; y += 4) {
+          const ripple = Math.sin(t * 1.8 + y * 0.4) * 8;
+          c.fillStyle = `rgba(${refCol[0]},${refCol[1]},${refCol[2]},0.16)`;
+          c.fillRect(22 + ripple, y, 48, 1.5);
+          c.fillRect(162 - ripple, y + 1, 52, 1.5);
+        }
+
+        // Bloque de hielo / glaciar nevado en primer plano donde descansa la foquita
+        const floe = c.createLinearGradient(0, 126, 0, 180);
+        floe.addColorStop(0, "#e6f6ff");
+        floe.addColorStop(0.45, "#a8dbf2");
+        floe.addColorStop(0.85, "#4c8eb8");
+        floe.addColorStop(1, "#224d73");
+        c.fillStyle = floe;
+
+        c.beginPath();
+        c.moveTo(18, 180);
+        c.quadraticCurveTo(22, 142, 62, 134);
+        c.quadraticCurveTo(120, 126, 178, 134);
+        c.quadraticCurveTo(218, 142, 222, 180);
+        c.closePath();
+        c.fill();
+
+        // Nieve suave superior del glaciar
+        c.fillStyle = "rgba(255, 255, 255, 0.55)";
+        c.beginPath();
+        c.ellipse(120, 144, 78, 14, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Sombra suave bajo la foquita
+        c.fillStyle = "rgba(28, 68, 104, 0.35)";
+        c.beginPath();
+        c.ellipse(122, 144, 48, 9, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+
+      function drawSeal(c, t) {
+        const isHappy = boopTimer > 0;
+        const breathe = Math.sin(t * 2.1) * 1.3;
+        const happyBounce = isHappy ? Math.abs(Math.sin(t * 13)) * 2.4 : 0;
+        const headTilt = isHappy
+          ? Math.sin(t * 10) * 0.08
+          : isHoveringNose
+          ? -0.05
+          : Math.sin(t * 0.9) * 0.03;
+
+        const cx = 120;
+        const cy = 132 - happyBounce;
+
+        c.save();
+
+        // 1. Colita trasera asomando a la derecha
+        const tailWag = Math.sin(t * (isHappy ? 12 : 2.0)) * 3;
+        c.fillStyle = "#cde4f2";
+        c.beginPath();
+        c.ellipse(cx + 42, cy + 4 + tailWag * 0.4, 14, 7, -0.25, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = "#e8f4fc";
+        c.beginPath();
+        c.ellipse(cx + 46, cy + 1 + tailWag * 0.5, 9, 5, -0.45, 0, Math.PI * 2);
+        c.fill();
+
+        // 2. Cuerpo gordito y curvo (foca arpa blanca/crema con sombra azul pálido)
+        const bodyGrad = c.createRadialGradient(cx - 8, cy - 10, 6, cx + 4, cy, 46);
+        bodyGrad.addColorStop(0, "#ffffff");
+        bodyGrad.addColorStop(0.55, "#eef6fc");
+        bodyGrad.addColorStop(0.85, "#c5dfef");
+        bodyGrad.addColorStop(1, "#8eb4cf");
+        c.fillStyle = bodyGrad;
+        c.beginPath();
+        c.ellipse(cx + 6, cy - 2 + breathe * 0.5, 38, 22 + breathe * 0.4, -0.04, 0, Math.PI * 2);
+        c.fill();
+
+        // 3. Aletitas delanteras apoyadas en la nieve (se agitan al hacer boop)
+        const flipAngle = isHappy ? Math.sin(t * 15) * 0.35 : Math.sin(t * 1.6) * 0.04;
+        // Aleta izquierda
+        c.save();
+        c.translate(cx - 24, cy + 8);
+        c.rotate(0.28 - flipAngle);
+        c.fillStyle = "#d9ebf7";
+        c.beginPath();
+        c.ellipse(-6, 2, 13, 6.5, -0.2, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+
+        // Aleta derecha
+        c.save();
+        c.translate(cx + 18, cy + 9);
+        c.rotate(-0.22 + flipAngle);
+        c.fillStyle = "#d9ebf7";
+        c.beginPath();
+        c.ellipse(6, 2, 13, 6.5, 0.2, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+
+        // 4. Cabeza redonda muy tierna
+        c.save();
+        c.translate(cx, cy - 17 + breathe * 0.8);
+        c.rotate(headTilt);
+
+        const headGrad = c.createRadialGradient(-4, -8, 4, 0, 0, 28);
+        headGrad.addColorStop(0, "#ffffff");
+        headGrad.addColorStop(0.65, "#f2f8fd");
+        headGrad.addColorStop(1, "#b8d6ea");
+        c.fillStyle = headGrad;
+        c.beginPath();
+        c.ellipse(0, 0, 26, 22, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Mejillitas rosadas suaves (se encienden más en hover o boop)
+        const targetBlush = isHappy ? 1.0 : isHoveringNose ? 0.65 : 0.28;
+        blushLevel = lerp(blushLevel, targetBlush, 0.14);
+        drawRadialGlow(c, -15, 4, 8.5, `rgba(255, 135, 178, ${blushLevel * 0.78})`);
+        drawRadialGlow(c, 15, 4, 8.5, `rgba(255, 135, 178, ${blushLevel * 0.78})`);
+
+        // Ojitos grandes oscuros y brillantes (o arcos felices ^ ^)
+        const blinkCycle = t % 4.4;
+        const isBlinking = blinkCycle > 4.2 && blinkCycle < 4.35;
+
+        for (const side of [-1, 1]) {
+          const ex = side * 11;
+          const ey = -3;
+          if (isHappy || isBlinking) {
+            c.strokeStyle = "#162033";
+            c.lineWidth = 2.4;
+            c.lineCap = "round";
+            c.beginPath();
+            c.arc(ex, ey + 2.5, 5.2, Math.PI * 1.15, Math.PI * 1.85);
+            c.stroke();
+          } else {
+            c.fillStyle = "#0b111e";
+            c.beginPath();
+            c.ellipse(ex, ey, 5.2, 5.8, 0, 0, Math.PI * 2);
+            c.fill();
+            // Brillos blancos
+            c.fillStyle = "#ffffff";
+            c.beginPath();
+            c.arc(ex - 1.8, ey - 2.0, 1.9, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = "rgba(190, 240, 255, 0.85)";
+            c.beginPath();
+            c.arc(ex + 1.6, ey + 1.8, 1.0, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+
+        // Hocico esponjoso (forma de ":3")
+        c.fillStyle = "#ffffff";
+        c.beginPath();
+        c.ellipse(-4.5, 6.5, 6.2, 4.8, 0, 0, Math.PI * 2);
+        c.ellipse(4.5, 6.5, 6.2, 4.8, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Boquita tierna ":3"
+        c.strokeStyle = "#3a4d66";
+        c.lineWidth = 1.4;
+        c.lineCap = "round";
+        c.beginPath();
+        c.arc(-3.5, 8.0, 3.3, 0.15, Math.PI * 0.9);
+        c.stroke();
+        c.beginPath();
+        c.arc(3.5, 8.0, 3.3, Math.PI * 0.1, Math.PI - 0.15);
+        c.stroke();
+
+        // Bigotitos delicados
+        c.strokeStyle = "rgba(180, 215, 240, 0.85)";
+        c.lineWidth = 1.0;
+        for (const side of [-1, 1]) {
+          c.beginPath();
+          c.moveTo(side * 9, 5); c.lineTo(side * 24, 2);
+          c.moveTo(side * 10, 7.5); c.lineTo(side * 25, 7.5);
+          c.moveTo(side * 9, 10); c.lineTo(side * 23, 13);
+          c.stroke();
+        }
+
+        // Naricita bien definida en forma de botoncito/corazón en el centro del hocico
+        if (isHoveringNose || isHappy) {
+          drawRadialGlow(
+            c,
+            0,
+            2.5,
+            isHappy ? 13 : 10,
+            isHappy ? "rgba(255, 145, 195, 0.65)" : "rgba(255, 215, 150, 0.55)"
+          );
+        }
+        c.fillStyle = isHappy ? "#ff5c97" : isHoveringNose ? "#543248" : "#1d2638";
+        c.beginPath();
+        c.moveTo(0, 6.2);
+        c.bezierCurveTo(-5.2, 2.8, -4.6, -1.2, 0, 1.2);
+        c.bezierCurveTo(4.6, -1.2, 5.2, 2.8, 0, 6.2);
+        c.fill();
+        // Brillo chiquito en la naricita
+        c.fillStyle = "rgba(255, 255, 255, 0.85)";
+        c.beginPath();
+        c.arc(-1.3, 1.8, 1.0, 0, Math.PI * 2);
+        c.fill();
+
+        c.restore(); // Fin cabeza
+        c.restore(); // Fin foquita
+      }
+
+      function drawSnowAndMagic(c, t) {
+        // Copos de nieve suaves
+        for (const s of snowFlakes) {
+          const sy = (s.y + t * s.speed) % BUF_H;
+          const sx = (s.x + Math.sin(t * s.drift + s.phase) * 6 + BUF_W) % BUF_W;
+          c.fillStyle = `rgba(225, 245, 255, ${s.alpha})`;
+          c.fillRect(sx, sy, s.size, s.size);
+        }
+
+        // Vahos de aire frío ocasionales
+        for (const p of breathPuffs) {
+          const a = clamp(p.life / p.maxLife, 0, 1);
+          drawRadialGlow(c, p.x, p.y, p.r, `rgba(215, 240, 255, ${a * 0.42})`);
+        }
+
+        // Partículas mágicas del *boop* (corazones pastel, destellos, copos)
+        for (const p of magicParticles) {
+          const a = clamp(p.life / p.maxLife, 0, 1);
+          c.save();
+          c.globalAlpha = a;
+          if (p.kind === "heart") {
+            drawRadialGlow(c, p.x, p.y, p.size * 2.2, `rgba(${p.col[0]},${p.col[1]},${p.col[2]},0.45)`);
+            c.fillStyle = `rgb(${p.col[0]},${p.col[1]},${p.col[2]})`;
+            const s = p.size;
+            c.beginPath();
+            c.moveTo(p.x, p.y + s * 0.4);
+            c.bezierCurveTo(p.x - s, p.y - s * 0.4, p.x - s * 0.6, p.y - s * 1.1, p.x, p.y - s * 0.35);
+            c.bezierCurveTo(p.x + s * 0.6, p.y - s * 1.1, p.x + s, p.y - s * 0.4, p.x, p.y + s * 0.4);
+            c.fill();
+          } else {
+            c.fillStyle = `rgb(${p.col[0]},${p.col[1]},${p.col[2]})`;
+            c.fillRect(p.x - 1, p.y - 3, 2, 6);
+            c.fillRect(p.x - 3, p.y - 1, 6, 2);
+          }
+          c.restore();
+        }
+      }
+
+      /* =========================================================================
+       * 6. RENDERIZADOR OFFSCREEN -> ASCII CON GRADIENTE DE BORDES Y BLOOM
+       * ========================================================================= */
+      let cellW = 6;
+      let cellH = 8;
+
+      function resizeCanvas() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        cellW = canvas.width / COLS;
+        cellH = canvas.height / ROWS;
+      }
+
+      function renderFrame(t) {
+        // 1. Dibujar escena completa en el búfer offscreen
+        offCtx.fillStyle = "#02050d";
+        offCtx.fillRect(0, 0, BUF_W, BUF_H);
+
+        drawSkyAndAurora(offCtx, t);
+        drawGlacierLandscape(offCtx, t);
+        drawSeal(offCtx, t);
+        drawSnowAndMagic(offCtx, t);
+
+        // 2. Leer píxeles del búfer
+        const data = offCtx.getImageData(0, 0, BUF_W, BUF_H).data;
+
+        // 3. Limpiar canvas principal con azul noche muy oscuro
+        ctx.fillStyle = "#02050d";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Efecto bloom/brillo neón suave detrás del ASCII
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.filter = "blur(6px)";
+        ctx.drawImage(offCanvas, 0, 0, canvas.width, canvas.height);
+        ctx.restore();
+
+        // 4. Muestrear cuadrícula ASCII 116x68
+        const fontSize = Math.max(5, Math.ceil(cellH * 1.1));
+        ctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+        ctx.textBaseline = "top";
+        ctx.textAlign = "left";
+
+        const stepX = BUF_W / COLS;
+        const stepY = BUF_H / ROWS;
+
+        const lumAt = (px, py) => {
+          const cx = clamp(px, 0, BUF_W - 1);
+          const cy = clamp(py, 0, BUF_H - 1);
+          const idx = (cy * BUF_W + cx) * 4;
+          return (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+        };
+
+        for (let row = 0; row < ROWS; row++) {
+          const py = Math.floor((row + 0.5) * stepY);
+          const dy = row * cellH;
+          for (let col = 0; col < COLS; col++) {
+            const px = Math.floor((col + 0.5) * stepX);
+            const idx = (py * BUF_W + px) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+
+            const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            if (lum < 0.045) continue;
+
+            const gx = lumAt(px + 2, py) - lumAt(px - 2, py);
+            const gy = lumAt(px, py + 2) - lumAt(px, py - 2);
+            const edge = Math.hypot(gx, gy);
+
+            let ch;
+            if (edge > 0.3 && lum < 0.88) {
+              const ang = Math.atan2(gy, gx);
+              const absA = Math.abs(ang);
+              if (absA < 0.35 || absA > 2.79) ch = "|";
+              else if (absA > 1.22 && absA < 1.92) ch = "-";
+              else if ((ang > 0 && ang < 1.57) || ang < -1.57) ch = "/";
+              else ch = "\\";
+            } else {
+              const gamma = Math.pow(lum, 0.84);
+              const ri = Math.min(RAMP.length - 1, Math.max(1, Math.floor(gamma * RAMP.length)));
+              ch = RAMP[ri];
+            }
+
+            const rr = Math.min(255, Math.round(r * 1.15));
+            const gg = Math.min(255, Math.round(g * 1.15));
+            const bb = Math.min(255, Math.round(b * 1.15));
+
+            ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+            ctx.fillText(ch, col * cellW, dy);
+          }
+        }
+
+        // Globito ASCII tierno (*boop!* ♥) cuando se toca la naricita
+        if (boopTimer > 0) {
+          const alpha = clamp(boopTimer / 0.5, 0, 1);
+          const bx = ((NOSE_BASE_X + 16) / BUF_W) * canvas.width;
+          const by = ((NOSE_BASE_Y - 34 - (3.2 - boopTimer) * 2.5) / BUF_H) * canvas.height;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.font = `700 ${Math.max(11, Math.round(cellH * 1.55))}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
+          ctx.fillStyle = "#ffd6ea";
+          ctx.shadowColor = "#ff85bc";
+          ctx.shadowBlur = 10;
+          ctx.fillText("*boop!* ♥", bx, by);
+          ctx.restore();
+        }
+      }
+
+      /* =========================================================================
+       * 7. INTERACCIÓN CON LA NARICITA ("BOOP") Y TARJETA DE MENSAJES
+       * ========================================================================= */
+      function clientToBuf(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: ((clientX - rect.left) / rect.width) * BUF_W,
+          y: ((clientY - rect.top) / rect.height) * BUF_H
+        };
+      }
+
+      function isInsideNose(bx, by) {
+        const dx = bx - NOSE_BASE_X;
+        const dy = by - NOSE_BASE_Y;
+        return Math.hypot(dx, dy) <= NOSE_HIT_RADIUS;
+      }
+
+      function spawnBoopBurst() {
+        const colors = [
+          [255, 145, 195],
+          [135, 245, 225],
+          [195, 165, 255],
+          [255, 235, 155]
+        ];
+        for (let i = 0; i < 20; i++) {
+          const angle = -Math.PI * 0.9 + Math.random() * Math.PI * 0.8;
+          const speed = 18 + Math.random() * 34;
+          magicParticles.push({
+            x: NOSE_BASE_X + (Math.random() - 0.5) * 8,
+            y: NOSE_BASE_Y + (Math.random() - 0.5) * 6,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 8,
+            size: 3.4 + Math.random() * 2.5,
+            kind: i % 3 === 0 ? "sparkle" : "heart",
+            col: colors[i % colors.length],
+            life: 1.4 + Math.random() * 0.9,
+            maxLife: 2.3
+          });
+        }
+      }
+
+      function showNextMessage(animate = true) {
+        let next = (msgIdx + 1) % MESSAGES.length;
+        if (msgIdx === -1) next = Math.floor(Math.random() * MESSAGES.length);
+        msgIdx = next;
+
+        if (animate) {
+          cardMessage.classList.add("switching");
+          setTimeout(() => {
+            cardMessage.textContent = MESSAGES[msgIdx];
+            cardMessage.classList.remove("switching");
+          }, 190);
+        } else {
+          cardMessage.textContent = MESSAGES[msgIdx];
+        }
+      }
+
+      function triggerBoop() {
+        boopTimer = 3.2;
+        spawnBoopBurst();
+        playBoopSound();
+        showNextMessage(false);
+        modalBackdrop.classList.add("visible");
+      }
+
+      canvas.addEventListener("mousemove", (e) => {
+        const pt = clientToBuf(e.clientX, e.clientY);
+        isHoveringNose = isInsideNose(pt.x, pt.y);
+        canvas.style.cursor = isHoveringNose ? "pointer" : "default";
+      });
+
+      canvas.addEventListener("mouseleave", () => {
+        isHoveringNose = false;
+        canvas.style.cursor = "default";
+      });
+
+      canvas.addEventListener("click", (e) => {
+        const pt = clientToBuf(e.clientX, e.clientY);
+        if (isInsideNose(pt.x, pt.y)) {
+          triggerBoop();
+        }
+      });
+
+      btnNextMsg.addEventListener("click", () => {
+        boopTimer = 2.6;
+        spawnBoopBurst();
+        playBoopSound();
+        showNextMessage(true);
+      });
+
+      btnCloseModal.addEventListener("click", () => {
+        modalBackdrop.classList.remove("visible");
+      });
+
+      modalBackdrop.addEventListener("click", (e) => {
+        if (e.target === modalBackdrop) {
+          modalBackdrop.classList.remove("visible");
+        }
+      });
+
+      /* =========================================================================
+       * 8. CONTROLES DE LA BARRA INFERIOR
+       * ========================================================================= */
+      btnLofi.addEventListener("click", () => {
+        ensureAudio();
+        lofiEnabled = !lofiEnabled;
+        btnLofi.classList.toggle("active", lofiEnabled);
+        lofiLabel.textContent = lofiEnabled ? "Música Lo-Fi: ON" : "🎵 Música Lo-Fi";
+        if (vinylGain) {
+          vinylGain.gain.setTargetAtTime(lofiEnabled ? 0.22 : 0.0, audioCtx.currentTime, 0.2);
+        }
+        if (lofiEnabled) {
+          nextStepTime = audioCtx.currentTime + 0.05;
+        }
+      });
+
+      btnAurora.addEventListener("click", () => {
+        auroraIdx = (auroraIdx + 1) % AURORA_PALETTES.length;
+        btnAurora.textContent = `🌌 Aurora: ${AURORA_PALETTES[auroraIdx].name}`;
+      });
+
+      btnPause.addEventListener("click", () => {
+        isPaused = !isPaused;
+        btnPause.textContent = isPaused ? "▶️ Reanudar" : "⏸️ Pausar";
+        btnPause.classList.toggle("active", isPaused);
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      /* =========================================================================
+       * 9. BUCLE PRINCIPAL A 60 FPS
+       * ========================================================================= */
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (!isPaused) {
+          animTime += dt;
+
+          if (boopTimer > 0) boopTimer = Math.max(0, boopTimer - dt);
+
+          // Vahos de aire frío ocasionales desde la naricita
+          if (animTime >= nextBreathTime) {
+            nextBreathTime = animTime + 3.8 + Math.random() * 2.5;
+            breathPuffs.push({
+              x: NOSE_BASE_X + 4,
+              y: NOSE_BASE_Y + 3,
+              vx: 7 + Math.random() * 4,
+              vy: -5 - Math.random() * 3,
+              r: 3.5,
+              life: 1.5,
+              maxLife: 1.5
+            });
+          }
+
+          for (let i = breathPuffs.length - 1; i >= 0; i--) {
+            const p = breathPuffs[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.r += dt * 4.5;
+            p.life -= dt;
+            if (p.life <= 0) breathPuffs.splice(i, 1);
+          }
+
+          for (let i = magicParticles.length - 1; i >= 0; i--) {
+            const p = magicParticles[i];
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 12 * dt;
+            p.life -= dt;
+            if (p.life <= 0) magicParticles.splice(i, 1);
+          }
+        }
+
+        scheduleLofi();
+        renderFrame(animTime);
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = () => {
+        resizeCanvas();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
